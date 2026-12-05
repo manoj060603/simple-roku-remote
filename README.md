@@ -2,7 +2,7 @@
 
 An open source Android app that controls Roku TVs directly over Wi-Fi. Your phone is the remote: no laptop, server, account, or pairing code is needed while using the installed app.
 
-**[Download Android APK](https://github.com/manoj060603/simple-roku-remote/releases/download/v0.2.0/simple-roku-remote-android.apk)** · [Release notes and checksums](https://github.com/manoj060603/simple-roku-remote/releases/tag/v0.2.0) · [Source and build instructions](mobile/README.md)
+**[Download Android APK](https://github.com/manoj060603/simple-roku-remote/releases/download/v0.2.1/simple-roku-remote-android.apk)** · [Release notes and checksums](https://github.com/manoj060603/simple-roku-remote/releases/tag/v0.2.1) · [Source and build instructions](mobile/README.md)
 
 ## Start watching
 
@@ -10,7 +10,8 @@ An open source Android app that controls Roku TVs directly over Wi-Fi. Your phon
 2. Connect the phone and TV to the same Wi-Fi.
 3. Enter the TV's address from Settings > Network > About.
 4. Use Turn TV on, the directional pad, Home, volume, playback, or app shortcuts.
-5. For typing, first open a search/text field on the TV, enter words in Type on TV, and tap Send. Keyboard also offers Delete and OK.
+5. In Roku Media Player, tap **OK** to pause or resume a video. Tap **Stop** to return to the title screen.
+6. For typing, first open a search/text field on the TV, enter words in Type on TV, and tap Send. Keyboard also offers Delete and OK.
 
 The app remembers the TV address on the phone. Several phones can connect independently. It works with Roku's existing apps and operating system. Text input, HDMI inputs, volume, and network wake depend on the TV and foreground app. The TV must remain plugged in and network-reachable for power-on.
 
