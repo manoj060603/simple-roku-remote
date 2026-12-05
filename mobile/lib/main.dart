@@ -500,13 +500,23 @@ class _RemoteHomeState extends State<RemoteHome> with WidgetsBindingObserver {
       ),
     ),
     const SizedBox(height: 14),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _key('Rev', Icons.fast_rewind_rounded, 'Rewind'),
-        _key('Play', Icons.play_arrow_rounded, 'Play or pause'),
-        _key('Fwd', Icons.fast_forward_rounded, 'Fast forward'),
-      ],
+    SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceEvenly,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 8,
+        children: [
+          _key('Rev', Icons.fast_rewind_rounded, 'Rewind', width: 52),
+          _key('Play', Icons.play_arrow_rounded, 'Play or pause', width: 52),
+          _key('Fwd', Icons.fast_forward_rounded, 'Fast forward', width: 52),
+          FilledButton.tonalIcon(
+            onPressed: remote.canControl ? remote.stopPlayback : null,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('Stop'),
+          ),
+        ],
+      ),
     ),
     const SizedBox(height: 24),
     if (_shortcuts().isNotEmpty) ...[
@@ -609,9 +619,7 @@ class _RemoteHomeState extends State<RemoteHome> with WidgetsBindingObserver {
                 shape: const CircleBorder(),
                 padding: EdgeInsets.zero,
               ),
-              onPressed: remote.canControl
-                  ? () => remote.press('Select')
-                  : null,
+              onPressed: remote.canControl ? remote.pressOk : null,
               child: const Text(
                 'OK',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
@@ -775,7 +783,7 @@ class _RemoteHomeState extends State<RemoteHome> with WidgetsBindingObserver {
     onPressed: () => showAboutDialog(
       context: context,
       applicationName: 'Simple Roku Remote',
-      applicationVersion: '0.2.0',
+      applicationVersion: '0.2.1',
       applicationLegalese: 'MIT licensed · Copyright 2026 Manoj',
       children: const [
         SizedBox(height: 14),

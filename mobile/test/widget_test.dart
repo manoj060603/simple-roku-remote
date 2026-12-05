@@ -103,6 +103,55 @@ void main() {
     },
   );
 
+  testWidgets('OK pauses and resumes a movie and Stop exits playback', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fake = FakeTransport();
+    final controller = RemoteController(
+      clientFactory: (host) => RokuClient(host, transport: fake),
+    );
+    await tester.pumpWidget(
+      SimpleRemoteApp(
+        store: MemoryTvStore('192.168.1.50'),
+        controller: controller,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    var state = 'play';
+    fake.handler = (method, uri) {
+      if (uri.path == '/query/media-player') {
+        return '<player state="$state"><plugin id="2213"/></player>';
+      }
+      if (uri.path == '/keypress/Play') {
+        state = state == 'play' ? 'pause' : 'play';
+      }
+      if (uri.path == '/keypress/Back') state = 'close';
+      return '';
+    };
+
+    final ok = find.text('OK');
+    await tester.ensureVisible(ok);
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+    expect(state, 'pause');
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+    expect(state, 'play');
+
+    final stop = find.text('Stop');
+    await tester.ensureVisible(stop);
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(state, 'close');
+    expect(fake.commands, ['Play', 'Play', 'Back']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a saved offline TV still has a working wake button', (
     tester,
   ) async {

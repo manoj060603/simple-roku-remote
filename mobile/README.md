@@ -8,7 +8,8 @@ One Flutter codebase connects directly from the phone to the Roku's ECP service 
 2. Enter the TV's IPv4 address from Settings > Network > About.
 3. Allow Local Network access if iPhone asks, then connect.
 4. Use Turn TV on, navigation, volume, playback, app shortcuts, and HDMI inputs on supported TVs.
-5. For typing, first focus a search/text field on the TV, then enter words in Type on TV and tap Send. The Keyboard tab has Delete and Press OK on TV.
+5. In Roku Media Player, tap the center **OK** button to select a title, then use the same button to pause or resume playback. Tap **Stop** to return to the title screen.
+6. For typing, first focus a search/text field on the TV, then enter words in Type on TV and tap Send. The Keyboard tab has Delete and Press OK on TV.
 
 The TV address is saved only in the phone's app preferences. There is no laptop pairing code, account, cloud relay, or ongoing ARC service. Each phone can install the same app and connect independently. The app is generic for Roku TVs/players, not for unrelated TV operating systems.
 

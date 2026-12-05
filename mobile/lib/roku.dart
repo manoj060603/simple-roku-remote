@@ -218,6 +218,40 @@ class RokuClient {
     await _request('POST', ['keypress', value]);
   }
 
+  Future<String?> _mediaPlayerState() async {
+    final player = _xml(
+      await _request(
+        'GET',
+        ['query', 'media-player'],
+        timeout: const Duration(milliseconds: 750),
+      ),
+      'player',
+    );
+    if (player.getElement('plugin')?.getAttribute('id') != '2213') {
+      return null;
+    }
+    return player.getAttribute('state');
+  }
+
+  Future<void> pressOk() async {
+    String? state;
+    try {
+      state = await _mediaPlayerState();
+    } on RokuException {
+      // Use the standard Select key when playback status is unavailable.
+    }
+    await key(state == 'play' || state == 'pause' ? 'Play' : 'Select');
+  }
+
+  Future<void> stopPlayback() async {
+    final state = await _mediaPlayerState();
+    const activeStates = {'open', 'startup', 'buffer', 'play', 'pause', 'seek'};
+    if (!activeStates.contains(state)) {
+      throw const RokuException('Start a video in Roku Media Player to use Stop.');
+    }
+    await key('Back');
+  }
+
   Future<void> launch(String id) async {
     if (!_apps.any((app) => app.id == id))
       throw const RokuException('Choose an installed TV app.');

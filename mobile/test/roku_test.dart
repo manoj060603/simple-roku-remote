@@ -79,6 +79,59 @@ void main() {
       expect(fake.requests[3].uri.toString(), contains('Lit_%25'));
     },
   );
+  test('OK selects in menus and toggles playback in Roku Media Player', () async {
+    final fake = FakeTransport();
+    final client = RokuClient('192.168.1.50', transport: fake);
+    for (final (id, state, command) in [
+      ('2213', 'close', 'Select'),
+      ('2213', 'play', 'Play'),
+      ('2213', 'pause', 'Play'),
+      ('12', 'play', 'Select'),
+    ]) {
+      fake.handler = (method, uri) {
+        if (method == 'POST') return '';
+        expect(uri.path, '/query/media-player');
+        return '<player state="$state"><plugin id="$id"/></player>';
+      };
+      await client.pressOk();
+      expect(fake.commands.last, command);
+    }
+    client.close();
+  });
+
+  test('OK still selects when playback status is unavailable', () async {
+    final fake = FakeTransport()
+      ..handler = (method, _) {
+        if (method == 'GET') throw const RokuException('Unavailable');
+        return '';
+      };
+    final client = RokuClient('192.168.1.50', transport: fake);
+    await client.pressOk();
+    expect(fake.commands, ['Select']);
+    client.close();
+  });
+
+  test('Stop exits active Roku Media Player playback only', () async {
+    final fake = FakeTransport();
+    final client = RokuClient('192.168.1.50', transport: fake);
+    var id = '2213';
+    var state = 'pause';
+    fake.handler = (method, _) {
+      if (method == 'POST') return '';
+      return '<player state="$state"><plugin id="$id"/></player>';
+    };
+    await client.stopPlayback();
+    expect(fake.commands, ['Back']);
+
+    state = 'close';
+    await expectLater(client.stopPlayback(), throwsA(isA<RokuException>()));
+    id = '12';
+    state = 'play';
+    await expectLater(client.stopPlayback(), throwsA(isA<RokuException>()));
+    expect(fake.commands, ['Back']);
+    client.close();
+  });
+
   test('invalid text is rejected before contacting the TV', () async {
     final fake = FakeTransport();
     final client = RokuClient('192.168.1.50', transport: fake);

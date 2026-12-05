@@ -46,5 +46,7 @@ for image in (project/"screenshots").glob("*.png"):shutil.copy2(image,out/image.
 commit=subprocess.check_output(["git","-C",str(source.parent),"rev-parse","HEAD"],text=True).strip()
 hashes={file.name:hashlib.sha256(file.read_bytes()).hexdigest() for file in sorted(out.iterdir()) if file.is_file() and file.suffix in {".png",".apk"}}
 (out/"SHA256SUMS").write_text("".join(value+"  "+name+"\n" for name,value in hashes.items()))
-(out/"manifest.json").write_text(json.dumps({"version":"0.2.0","source_commit":commit,"files":hashes},indent=2)+"\n")
+version_line = next(line for line in (source / "pubspec.yaml").read_text().splitlines() if line.startswith("version: "))
+version = version_line.split(maxsplit=1)[1].split("+", 1)[0]
+(out/"manifest.json").write_text(json.dumps({"version":version,"source_commit":commit,"files":hashes},indent=2)+"\n")
 print(json.dumps({"built":str(apk),"bytes":apk.stat().st_size,"source_commit":commit,"sha256":hashes[apk.name]}),flush=True)

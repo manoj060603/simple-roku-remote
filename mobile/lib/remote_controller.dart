@@ -145,6 +145,8 @@ class RemoteController extends ChangeNotifier {
   }
 
   Future<bool> press(String key) => _enqueue((client) => client.key(key));
+  Future<bool> pressOk() => _enqueue((client) => client.pressOk());
+  Future<bool> stopPlayback() => _enqueue((client) => client.stopPlayback());
   Future<bool> launch(String id) => _enqueue((client) => client.launch(id));
   Future<bool> type(String text) => _enqueue((client) async {
     await client.sendText(text);
