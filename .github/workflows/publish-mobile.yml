@@ -45,7 +45,7 @@ jobs:
               if len(data)>maximum:raise SystemExit("Artifact size limit exceeded")
               return data
           manifest=json.loads(get("manifest.json",16384))
-          if manifest.get("version")!="0.2.0" or manifest.get("source_commit")!=commit:raise SystemExit("Artifact provenance mismatch")
+          if manifest.get("version")!="0.2.1" or manifest.get("source_commit")!=commit:raise SystemExit("Artifact provenance mismatch")
           allowed={"simple-roku-remote-android.apk","mobile-connect.png","mobile-remote.png","mobile-keyboard.png"}
           if not manifest["files"].keys()<=allowed:raise SystemExit("Unexpected artifact filename")
           if manifest["files"].get("simple-roku-remote-android.apk")!=expected:raise SystemExit("APK checksum differs from the reviewed build")
@@ -56,9 +56,9 @@ jobs:
           (out/"build-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
           (out/"SHA256SUMS").write_text("".join(value+"  "+name+"\n" for name,value in manifest["files"].items()))
           PY
-      - name: Publish version 0.2.0
+      - name: Publish version 0.2.1
         run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then
+          if gh release view v0.2.1 >/dev/null 2>&1; then
             echo "This release already exists; refusing to overwrite it."
             exit 1
           fi
@@ -67,7 +67,9 @@ jobs:
 
           - Android: download simple-roku-remote-android.apk to your phone and install it.
           - Connect the phone and TV to the same Wi-Fi and enter the TV address from Settings > Network > About.
-          - Navigation, power, volume, playback, app shortcuts, HDMI on supported TVs, and text entry for supported TV fields.
+          - In Roku Media Player, OK pauses or resumes playback. OK selects items in menus.
+          - Stop ends playback and returns to the title screen.
+          - Navigation, power, volume, app shortcuts, HDMI on supported TVs, and text entry for supported TV fields.
           - No laptop, ARC service, account, cloud relay, or pairing code is required while using the installed app.
           - The TV must remain network-reachable for power-on. Text support depends on the foreground TV app.
 
@@ -75,4 +77,4 @@ jobs:
 
           MIT licensed. Source and build instructions are in mobile/ at the release commit.
           NOTES
-          gh release create v0.2.0 downloads/* --target "$SOURCE_COMMIT" --title "Standalone phone remote 0.2.0" --notes-file release-notes.md
+          gh release create v0.2.1 downloads/* --target "$SOURCE_COMMIT" --title "Standalone phone remote 0.2.1" --notes-file release-notes.md
