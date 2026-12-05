@@ -26,6 +26,8 @@ from xml.etree import ElementTree as ET
 APP_NAME = "Roku Movie Queue"
 MOVIESJOY = "https://moviesjoy.mom"
 MAX_PAGE_BYTES = 1_500_000
+MAX_PLAYLIST_BYTES = 1_048_576
+HLS_TYPE = "application/vnd.apple.mpegurl"
 MEDIA_TYPES = {".mp4": "video/mp4", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
 ROKU_KEYS = frozenset({"Home", "Back", "Up", "Down", "Left", "Right", "Select", "Play"})
 SSDP_GROUP = "239.255.255.250"
@@ -173,8 +175,86 @@ def open_source(url, requested_range):
     raise VideoError("The video server did not provide a usable redirect.")
 
 
+def display_title(title, filename):
+    name = (title.strip() or filename.rsplit(".", 1)[0] or "Video")[:120]
+    return "".join(char for char in name if char.isprintable()).strip() or "Video"
+
+
+def read_hls_playlist(address):
+    effective_url, connection, response = open_source(address, None)
+    try:
+        if response.status != 200:
+            raise VideoError(f"The HLS playlist returned HTTP {response.status}.")
+        body = response.read(MAX_PLAYLIST_BYTES + 1)
+        if len(body) > MAX_PLAYLIST_BYTES:
+            raise VideoError("The HLS playlist exceeds the size limit.")
+        lines = [line.strip() for line in body.decode("utf-8-sig").splitlines() if line.strip()]
+        if not lines or lines[0] != "#EXTM3U":
+            raise VideoError("The source did not return an HLS playlist.")
+        for line in lines:
+            if line.startswith(("#EXT-X-KEY:", "#EXT-X-SESSION-KEY:")):
+                attributes = line.split(":", 1)[1]
+                method = re.search(r"(?:^|,)METHOD=([^,]+)", attributes)
+                key_format = re.search(r'(?:^|,)KEYFORMAT="([^"]+)"', attributes)
+                if method is None or method[1] not in ("NONE", "AES-128") or (key_format and key_format[1] != "identity"):
+                    raise VideoError("This HLS stream requires a protected player.")
+        return effective_url, lines
+    finally:
+        connection.close()
+
+
+def check_hls_segment(effective_url, lines):
+    if not any(line.startswith("#EXTINF:") for line in lines):
+        raise VideoError("The HLS media playlist has no video segments.")
+    segment = next((line for line in lines if not line.startswith("#")), "")
+    if not segment:
+        raise VideoError("The HLS media playlist has no video segments.")
+    _, connection, response = open_source(urljoin(effective_url, segment), "bytes=0-0")
+    try:
+        if response.status not in (200, 206):
+            raise VideoError(f"The HLS media server returned HTTP {response.status}.")
+        media_type = (response.getheader("Content-Type") or "").partition(";")[0].lower()
+        if media_type.startswith(("text/", "image/")) or len(response.read(1)) != 1:
+            raise VideoError("The HLS media server did not return a usable segment.")
+    finally:
+        connection.close()
+
+
+def inspect_hls(source, title, *, direct):
+    if not direct:
+        raise VideoError("Use the default direct mode for HLS playback.")
+    try:
+        effective_url, lines = read_hls_playlist(source)
+    except ssl.SSLCertVerificationError as error:
+        raise VideoError("The HLS playlist server's HTTPS certificate could not be verified.") from error
+    if any(line.startswith("#EXT-X-STREAM-INF:") for line in lines):
+        candidates = [(urljoin(effective_url, line), None) for line in lines if not line.startswith("#")][:3]
+    else:
+        candidates = [(effective_url, lines)]
+    failure = VideoError("The HLS playlist did not offer a reachable stream.")
+    for candidate, media in candidates:
+        try:
+            if media is None:
+                candidate, media = read_hls_playlist(candidate)
+            check_hls_segment(candidate, media)
+            filename = unquote(urlsplit(effective_url).path.rsplit("/", 1)[-1])
+            return Video(
+                secrets.token_hex(10), display_title(title, filename), source,
+                HLS_TYPE, 0, direct_url=effective_url,
+            )
+        except ssl.SSLCertVerificationError:
+            failure = VideoError("The HLS video server's HTTPS certificate could not be verified.")
+        except VideoError as error:
+            failure = error
+        except (ValueError, OSError, http.client.HTTPException):
+            continue
+    raise failure
+
+
 def inspect_video(source, title="", *, direct=False):
     source = source.strip()
+    if urlsplit(source).path.lower().endswith(".m3u8"):
+        return inspect_hls(source, title, direct=direct)
     effective_url, connection, response = open_source(source, "bytes=0-0")
     try:
         content_type = (response.getheader("Content-Type") or "").partition(";")[0].lower()
@@ -185,15 +265,13 @@ def inspect_video(source, title="", *, direct=False):
         if not media_type and content_type in ("", "application/octet-stream"):
             media_type = MEDIA_TYPES.get(extension)
         if not media_type:
-            raise VideoError("Use a direct MP4, MKV, or MOV link from the video player.")
+            raise VideoError("Use a direct MP4, MKV, MOV, or HLS (.m3u8) link from the video player.")
         content_range = re.fullmatch(r"bytes 0-0/([1-9]\d{0,19})",
                                      response.getheader("Content-Range") or "")
         if response.status != 206 or not content_range or len(response.read(1)) != 1:
             raise VideoError("Choose a direct video link that supports seeking.")
-        title = (title.strip() or filename.rsplit(".", 1)[0] or "Video")[:120]
-        title = "".join(char for char in title if char.isprintable()).strip() or "Video"
         return Video(
-            secrets.token_hex(10), title, source, media_type, int(content_range[1]),
+            secrets.token_hex(10), display_title(title, filename), source, media_type, int(content_range[1]),
             direct_url=effective_url if direct else "",
         )
     finally:
@@ -302,7 +380,7 @@ def inspect_movie(page, title, *, direct):
             continue
     raise VideoError(
         "The movie page did not expose a seekable video link. "
-        "Open its player and import a direct MP4, MKV, or MOV link."
+        "Open its player and import a direct video or HLS playlist link."
     )
 
 
@@ -446,12 +524,16 @@ def didl_response(videos, include_root, base):
             item = ET.SubElement(root, "item", {"id": video.id, "parentID": "0", "restricted": "1"})
             xml_element(item, "dc:title", video.title)
             xml_element(item, "upnp:class", "object.item.videoItem.movie")
-            extension = next(ext for ext, mime in MEDIA_TYPES.items() if mime == video.media_type)
-            resource = ET.SubElement(item, "res", {
-                "protocolInfo": f"http-get:*:{video.media_type}:{DLNA_FEATURES}",
-                "size": str(video.size),
-            })
-            resource.text = video.direct_url or f"{base}/video/{video.id}{extension}"
+            stream_features = "*" if video.media_type == HLS_TYPE else DLNA_FEATURES
+            attributes = {"protocolInfo": f"http-get:*:{video.media_type}:{stream_features}"}
+            if video.size:
+                attributes["size"] = str(video.size)
+            resource = ET.SubElement(item, "res", attributes)
+            if video.direct_url:
+                resource.text = video.direct_url
+            else:
+                extension = next(ext for ext, mime in MEDIA_TYPES.items() if mime == video.media_type)
+                resource.text = f"{base}/video/{video.id}{extension}"
     return ET.tostring(root, encoding="unicode")
 
 
@@ -556,8 +638,8 @@ class MediaHandler(Handler):
         elif re.fullmatch(r"/video/[0-9a-f]{20}\.(mp4|mkv|mov)", path):
             videos, _ = self.library.snapshot()
             video = videos.get(path.split("/")[-1].split(".")[0])
-            if video is None:
-                self.reply(404, "This video was removed.")
+            if video is None or video.direct_url:
+                self.reply(404, "Relay entry unavailable.")
                 return
             self.send_video(video)
         else:
@@ -596,7 +678,10 @@ class MediaHandler(Handler):
                     (CONTENT_TYPE, "GetSearchCapabilities"): {"SearchCaps": ""},
                     (CONTENT_TYPE, "GetSortCapabilities"): {"SortCaps": ""},
                     (CONNECTION_TYPE, "GetProtocolInfo"): {
-                        "Source": ",".join(f"http-get:*:{mime}:{DLNA_FEATURES}" for mime in MEDIA_TYPES.values()),
+                        "Source": ",".join(
+                            [f"http-get:*:{mime}:{DLNA_FEATURES}" for mime in MEDIA_TYPES.values()]
+                            + [f"http-get:*:{HLS_TYPE}:*"]
+                        ),
                         "Sink": "",
                     },
                     (CONNECTION_TYPE, "GetCurrentConnectionIDs"): {"ConnectionIDs": "0"},
@@ -746,7 +831,7 @@ $results</section>
 <label>Title <input id="video-title" name="title" maxlength="120" placeholder="Optional"></label>
 <button>Add to Roku Movie Queue</button></form>
 <details><summary>Import a video from your browser</summary>
-<p class="muted">Copy the video address from the player, or drag <a href="$bookmarklet">Import into Roku Movie Queue</a> to your bookmarks bar. Open the tab that contains the playing video, then use the bookmark. The player must expose a direct MP4, MKV, or MOV URL.</p>
+<p class="muted">Copy the video address from the player, or drag <a href="$bookmarklet">Import into Roku Movie Queue</a> to your bookmarks bar. Open the tab that contains the playing video, then use the bookmark. The player must expose a direct MP4, MKV, MOV, or HLS (.m3u8) address.</p>
 </details></section>
 <section aria-labelledby="library-heading">
 <div class="row"><h2 id="library-heading">Your queue</h2>$playlist</div>
@@ -818,10 +903,12 @@ class BrowserHandler(Handler):
                                ("Select", "OK"), ("Right", "&#8594;"), ("Down", "&#8595;"), ("Play", "Play/Pause"))
         )
         origin = f"http://127.0.0.1:{self.server.server_port}/"
-        script = ("(()=>{const v=[...document.querySelectorAll('video')].find(x=>/^https?:/.test(x.currentSrc));"
-                  "if(!v){alert('Open the actual video player tab, then try again.');return;}"
+        script = ("(()=>{const urls=[...document.querySelectorAll('video')].flatMap(v=>"
+                  "[v.currentSrc,v.src,...[...v.querySelectorAll('source[src]')].map(s=>s.src)]);"
+                  "const url=urls.find(x=>/^https?:/.test(x));"
+                  "if(!url){alert('Open the video player that provides a direct video link, then try again.');return;}"
                   f"window.open({json.dumps(origin)}+'#'+new URLSearchParams("
-                  "{video:v.currentSrc,title:document.title}),'_blank','noopener,noreferrer')})()")
+                  "{video:url,title:document.title}),'_blank','noopener,noreferrer')})()")
         bookmarklet = "javascript:" + quote(script, safe="()'!~.*")
         page = Template(PAGE).substitute(
             notice=message, token=token, bookmarklet=html.escape(bookmarklet, quote=True),
