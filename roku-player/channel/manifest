@@ -1,0 +1,10 @@
+title=TV Library
+major_version=1
+minor_version=0
+build_version=1
+ui_resolutions=hd
+requires_mkv=1
+splash_color=#101820
+splash_min_time=0
+mm_icon_focus_hd=pkg:/images/tile-hd.png
+mm_icon_focus_sd=pkg:/images/tile-sd.png

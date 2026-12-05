@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LibraryScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/components/LibraryScene.brs" />
+    <script type="text/brightscript" uri="pkg:/source/links.brs" />
+    <children>
+        <Group id="library">
+            <Rectangle width="1280" height="720" color="0x101820FF" />
+            <Rectangle translation="[64,60]" width="42" height="5" color="0xF3BE73FF" />
+            <Label translation="[64,89]" width="900" height="65" text="TV Library" color="0xFBF5E9FF" font="font:LargeBoldSystemFont" />
+            <Rectangle translation="[64,174]" width="1152" height="1" color="0x38434AFF" />
+
+            <Label translation="[88,209]" width="480" height="32" text="VIDEOS" font="font:SmallBoldSystemFont" color="0xC1C7C7FF" />
+            <Rectangle translation="[64,252]" width="516" height="348" color="0x1A262CFF" />
+            <LabelList id="titles" translation="[85,273]" itemSize="[472,51]" numRows="6"
+                color="0xF7F1E9FF" focusedColor="0x101820FF"
+                focusBitmapBlendColor="0xF3BE73FF" vertFocusAnimationStyle="floatingFocus" />
+
+            <Rectangle translation="[610,208]" width="606" height="392" color="0x24333AFF" />
+            <Rectangle translation="[644,252]" width="34" height="4" color="0xF3BE73FF" />
+            <Label id="detailTitle" translation="[644,284]" width="528" height="112"
+                font="font:LargeBoldSystemFont" color="0xFBF5E9FF" wrap="true" />
+            <Label id="detailBody" translation="[644,413]" width="515" height="112"
+                color="0xCFD7D8FF" font="font:MediumSystemFont" wrap="true" />
+            <Label id="hint" translation="[64,628]" width="1152" height="38"
+                color="0xF3BE73FF" font="font:SmallSystemFont" />
+        </Group>
+        <Video id="video" visible="false" enableUI="true" />
+    </children>
+</component>
